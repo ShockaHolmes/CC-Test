@@ -43,6 +43,11 @@ is_port_in_use() {
     lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
 }
 
+pid_for_port() {
+    port=$1
+    lsof -nP -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -n 1
+}
+
 wait_for_http() {
     name=$1
     url=$2
@@ -69,6 +74,19 @@ FRONTEND_PID=$FRONTEND_PID
 EOF
 }
 
+refresh_pids_from_ports() {
+    JAVA_PID=$(pid_for_port "$JAVA_PORT" || true)
+    PYTHON_PID=$(pid_for_port "$PYTHON_PORT" || true)
+    FRONTEND_PID=$(pid_for_port "$FRONTEND_PORT" || true)
+    write_pids
+}
+
+services_healthy() {
+    curl -fsS "http://127.0.0.1:$JAVA_PORT/api/resources" >/dev/null 2>&1 && \
+        curl -fsS "http://127.0.0.1:$PYTHON_PORT/" >/dev/null 2>&1 && \
+        curl -fsS "http://127.0.0.1:$FRONTEND_PORT/" >/dev/null 2>&1
+}
+
 cleanup_on_error() {
     if [ -n "${FRONTEND_PID:-}" ] && is_pid_running "$FRONTEND_PID"; then
         kill "$FRONTEND_PID" >/dev/null 2>&1 || true
@@ -83,10 +101,55 @@ cleanup_on_error() {
 
 if [ -f "$PID_FILE" ]; then
     . "$PID_FILE"
+    JAVA_RUNNING=0
+    PYTHON_RUNNING=0
+    FRONTEND_RUNNING=0
+
     if [ -n "${JAVA_PID:-}" ] && is_pid_running "$JAVA_PID"; then
+        JAVA_RUNNING=1
+    fi
+    if [ -n "${PYTHON_PID:-}" ] && is_pid_running "$PYTHON_PID"; then
+        PYTHON_RUNNING=1
+    fi
+    if [ -n "${FRONTEND_PID:-}" ] && is_pid_running "$FRONTEND_PID"; then
+        FRONTEND_RUNNING=1
+    fi
+
+    if [ "$JAVA_RUNNING" -eq 1 ] && [ "$PYTHON_RUNNING" -eq 1 ] && [ "$FRONTEND_RUNNING" -eq 1 ]; then
         echo "Community Compass dev stack is already running." >&2
-        echo "Use scripts/stop-dev.sh first if you want to restart it." >&2
-        exit 1
+        echo "Frontend: http://127.0.0.1:$FRONTEND_PORT" >&2
+        echo "Java API: http://127.0.0.1:$JAVA_PORT/api" >&2
+        echo "Python AI: http://127.0.0.1:$PYTHON_PORT" >&2
+        if command -v open >/dev/null 2>&1; then
+            open "http://127.0.0.1:$FRONTEND_PORT" >/dev/null 2>&1 || true
+        fi
+        exit 0
+    fi
+
+    if services_healthy; then
+        refresh_pids_from_ports
+        echo "Community Compass dev stack is already running." >&2
+        echo "Frontend: http://127.0.0.1:$FRONTEND_PORT" >&2
+        echo "Java API: http://127.0.0.1:$JAVA_PORT/api" >&2
+        echo "Python AI: http://127.0.0.1:$PYTHON_PORT" >&2
+        if command -v open >/dev/null 2>&1; then
+            open "http://127.0.0.1:$FRONTEND_PORT" >/dev/null 2>&1 || true
+        fi
+        exit 0
+    fi
+
+    if [ "$JAVA_RUNNING" -eq 1 ] || [ "$PYTHON_RUNNING" -eq 1 ] || [ "$FRONTEND_RUNNING" -eq 1 ]; then
+        echo "Detected partially running stack. Cleaning up stale processes before restart..." >&2
+        if [ "$FRONTEND_RUNNING" -eq 1 ]; then
+            kill "$FRONTEND_PID" >/dev/null 2>&1 || true
+        fi
+        if [ "$PYTHON_RUNNING" -eq 1 ]; then
+            kill "$PYTHON_PID" >/dev/null 2>&1 || true
+        fi
+        if [ "$JAVA_RUNNING" -eq 1 ]; then
+            kill "$JAVA_PID" >/dev/null 2>&1 || true
+        fi
+        rm -f "$PID_FILE"
     fi
 fi
 
@@ -96,6 +159,14 @@ require_cmd curl
 require_cmd lsof
 
 PYTHON_CMD=$(choose_python)
+
+# Start local Postgres container when Docker Compose is available.
+# The Java app can still run with H2, so this is best-effort.
+if command -v docker >/dev/null 2>&1; then
+    if docker compose version >/dev/null 2>&1; then
+        docker compose -f "$ROOT_DIR/docker-compose.yml" up -d postgres >/dev/null
+    fi
+fi
 
 if is_port_in_use "$JAVA_PORT"; then
     echo "Port $JAVA_PORT is already in use. Set JAVA_PORT to a free port and rerun." >&2
@@ -152,7 +223,7 @@ JAVA_PID=$!
 nohup "$ROOT_DIR/backend-python/.venv/bin/python" -m uvicorn app.main:app --app-dir "$ROOT_DIR/backend-python" --reload --port "$PYTHON_PORT" > "$PYTHON_LOG" 2>&1 &
 PYTHON_PID=$!
 
-nohup "$ROOT_DIR/frontend/node_modules/.bin/vite" "$ROOT_DIR/frontend" --config "$ROOT_DIR/frontend/vite.config.js" --host 127.0.0.1 --port "$FRONTEND_PORT" > "$FRONTEND_LOG" 2>&1 &
+nohup sh -c "cd '$ROOT_DIR/frontend' && npm run dev -- --host 127.0.0.1 --port '$FRONTEND_PORT'" > "$FRONTEND_LOG" 2>&1 &
 FRONTEND_PID=$!
 
 write_pids
@@ -160,6 +231,8 @@ write_pids
 wait_for_http "Java backend" "http://127.0.0.1:$JAVA_PORT/api/resources"
 wait_for_http "Python AI service" "http://127.0.0.1:$PYTHON_PORT/"
 wait_for_http "Frontend" "http://127.0.0.1:$FRONTEND_PORT/"
+
+refresh_pids_from_ports
 
 trap - INT TERM HUP
 

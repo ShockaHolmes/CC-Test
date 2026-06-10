@@ -101,10 +101,12 @@ chmod +x scripts/start-dev.sh scripts/stop-dev.sh
 Shorter option:
 
 ```bash
-make dev
+make start
 ```
 
 This starts the Java backend on port 8090, the Python AI service on port 8001, and the frontend on port 5173, then opens the app in your browser.
+
+When Docker is installed with Compose support, it also starts PostgreSQL from `docker-compose.yml` before launching the app services.
 
 The launcher prefers Python 3.13, 3.12, or 3.11 when multiple Python versions are installed.
 
@@ -118,6 +120,14 @@ Or:
 
 ```bash
 make stop
+```
+
+`make dev` still works as an alias for `make start`.
+
+To force a full restart in one command:
+
+```bash
+make restart
 ```
 
 ### 1. Run Java Backend
