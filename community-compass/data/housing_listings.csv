@@ -1,0 +1,4 @@
+name,address,city,eligibilityType,incomeRequirement,contactPhone,website,latitude,longitude
+Compass Apartments,100 Market St,Wilmington,Low income / voucher friendly,Income restricted,302-555-0201,https://example.org/compass,39.7447,-75.5484
+Riverfront Homes,50 River Rd,Wilmington,Market rate / income restricted units,Varies,302-555-0202,https://example.org/riverfront,39.7357,-75.5610
+Hope Landing,25 Hope Ave,Newark,Youth transition housing,Program referral,302-555-0203,https://example.org/hope,39.6837,-75.7497

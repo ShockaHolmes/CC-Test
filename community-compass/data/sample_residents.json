@@ -1,0 +1,32 @@
+[
+  {
+    "firstName": "Maria",
+    "lastName": "Rivera",
+    "city": "Wilmington",
+    "age": 28,
+    "housingStatus": "Unstable housing",
+    "incomeRange": "Low income",
+    "employmentStatus": "Seeking work",
+    "transportationNeed": true,
+    "foodNeed": true,
+    "wellnessNeed": true,
+    "documentNeed": false,
+    "safetyConcern": false,
+    "youthTransition": false
+  },
+  {
+    "firstName": "Jordan",
+    "lastName": "Lee",
+    "city": "Newark",
+    "age": 19,
+    "housingStatus": "Couch surfing",
+    "incomeRange": "Very low income",
+    "employmentStatus": "Part-time",
+    "transportationNeed": true,
+    "foodNeed": true,
+    "wellnessNeed": false,
+    "documentNeed": true,
+    "safetyConcern": false,
+    "youthTransition": true
+  }
+]

@@ -1,0 +1,5 @@
+name,category,description,phone,website,email,address,verifiedStatus
+Wilmington Food Support Network,Food access,Emergency food pantry and weekly grocery support,302-555-0101,https://example.org/food,info@example.org,"Wilmington, DE",Verified
+Delaware Career Path Center,Employment,Resume job search and interview support,302-555-0102,https://example.org/jobs,careers@example.org,"New Castle County, DE",Verified
+Community Transit Help,Transportation,Bus pass and ride coordination support,302-555-0103,https://example.org/transit,transit@example.org,"Wilmington, DE",Needs Review
+Youth Independence Hub,Youth services,Support planning for young adults transitioning to independence,302-555-0104,https://example.org/youth,youth@example.org,Delaware,Verified

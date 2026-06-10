@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: community-compass-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: community_compass
+      POSTGRES_USER: compass
+      POSTGRES_PASSWORD: compass
+    ports:
+      - "5432:5432"
+    volumes:
+      - compass_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  compass_postgres_data:
