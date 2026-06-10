@@ -91,19 +91,54 @@ This starter project includes working scaffold code for:
 
 ## Quick Start
 
+### Start Everything At Once
+
+```bash
+chmod +x scripts/start-dev.sh scripts/stop-dev.sh
+./scripts/start-dev.sh
+```
+
+Shorter option:
+
+```bash
+make dev
+```
+
+This starts the Java backend on port 8090, the Python AI service on port 8001, and the frontend on port 5173, then opens the app in your browser.
+
+The launcher prefers Python 3.13, 3.12, or 3.11 when multiple Python versions are installed.
+
+To stop everything:
+
+```bash
+./scripts/stop-dev.sh
+```
+
+Or:
+
+```bash
+make stop
+```
+
 ### 1. Run Java Backend
 
 The Java backend uses an in-memory H2 database by default, so you can run the demo without setting up PostgreSQL first.
 
 ```bash
 cd backend-java
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 Java backend default URL:
 
 ```text
 http://localhost:8080
+```
+
+If port 8080 is already in use, run the backend on a different port:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8090
 ```
 
 To use PostgreSQL instead, start Docker and set the datasource environment variables from `.env.example`:
@@ -134,6 +169,14 @@ http://localhost:8001
 cd frontend
 npm install
 npm run dev
+```
+
+The frontend defaults to `http://localhost:8090/api` for the Java backend in this workspace. Override it with `VITE_API_BASE_URL` if your backend is running elsewhere.
+
+Example frontend environment file:
+
+```bash
+cp .env.example .env
 ```
 
 Frontend default URL:

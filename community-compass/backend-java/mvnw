@@ -1,0 +1,129 @@
+#!/bin/sh
+set -eu
+
+BASE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROPS_FILE="$BASE_DIR/.mvn/wrapper/maven-wrapper.properties"
+
+if [ ! -f "$PROPS_FILE" ]; then
+    echo "Missing Maven wrapper properties at $PROPS_FILE" >&2
+    exit 1
+fi
+
+DISTRIBUTION_URL=$(grep '^distributionUrl=' "$PROPS_FILE" | tail -n 1 | cut -d= -f2-)
+
+if [ -z "$DISTRIBUTION_URL" ]; then
+    echo "Missing distributionUrl in $PROPS_FILE" >&2
+    exit 1
+fi
+
+DIST_NAME=${DISTRIBUTION_URL##*/}
+MAVEN_DIR_NAME=${DIST_NAME%-bin.zip}
+CACHE_DIR=${MAVEN_WRAPPER_CACHE:-$HOME/.m2/wrapper/dists}
+INSTALL_DIR="$CACHE_DIR/$MAVEN_DIR_NAME"
+ARCHIVE_PATH="$CACHE_DIR/$DIST_NAME"
+TMP_DIR=
+
+cleanup() {
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+
+trap cleanup EXIT INT TERM
+
+download_file() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$1" -o "$2"
+        return
+    fi
+
+    if command -v wget >/dev/null 2>&1; then
+        wget -qO "$2" "$1"
+        return
+    fi
+
+    echo "Neither curl nor wget is available to download Maven." >&2
+    exit 1
+}
+
+extract_archive() {
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -q "$1" -d "$2"
+        return
+    fi
+
+    if command -v ditto >/dev/null 2>&1; then
+        ditto -x -k "$1" "$2"
+        return
+    fi
+
+    echo "Neither unzip nor ditto is available to extract Maven." >&2
+    exit 1
+}
+
+ensure_java() {
+    if java -version >/dev/null 2>&1; then
+        return
+    fi
+
+    if [ -z "${JAVA_HOME:-}" ]; then
+        for candidate in /opt/homebrew/opt/openjdk@17 /usr/local/opt/openjdk@17; do
+            if [ -x "$candidate/bin/java" ]; then
+                JAVA_HOME=$candidate
+                export JAVA_HOME
+                PATH="$JAVA_HOME/bin:$PATH"
+                export PATH
+                break
+            fi
+        done
+    fi
+
+    if java -version >/dev/null 2>&1; then
+        return
+    fi
+
+    if [ -x /usr/libexec/java_home ]; then
+        DETECTED_JAVA_HOME=$(/usr/libexec/java_home -v 17+ 2>/dev/null || true)
+        if [ -n "$DETECTED_JAVA_HOME" ] && [ -x "$DETECTED_JAVA_HOME/bin/java" ]; then
+            JAVA_HOME=$DETECTED_JAVA_HOME
+            export JAVA_HOME
+            PATH="$JAVA_HOME/bin:$PATH"
+            export PATH
+        fi
+    fi
+
+    if ! java -version >/dev/null 2>&1; then
+        echo "Java 17+ is required. Install a JDK and set JAVA_HOME before running ./mvnw." >&2
+        exit 1
+    fi
+}
+
+if [ ! -x "$INSTALL_DIR/bin/mvn" ]; then
+    mkdir -p "$CACHE_DIR"
+    TMP_DIR=$(mktemp -d "$CACHE_DIR/.maven-wrapper-XXXXXX")
+    TMP_ARCHIVE="$TMP_DIR/$DIST_NAME"
+
+    download_file "$DISTRIBUTION_URL" "$TMP_ARCHIVE"
+    extract_archive "$TMP_ARCHIVE" "$TMP_DIR"
+
+    EXTRACTED_DIR="$TMP_DIR/$MAVEN_DIR_NAME"
+    if [ ! -d "$EXTRACTED_DIR" ]; then
+        EXTRACTED_DIR=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    fi
+
+    if [ -z "$EXTRACTED_DIR" ] || [ ! -d "$EXTRACTED_DIR" ]; then
+        echo "Downloaded archive did not contain a Maven distribution." >&2
+        exit 1
+    fi
+
+    rm -rf "$INSTALL_DIR"
+    mv "$EXTRACTED_DIR" "$INSTALL_DIR"
+    cp "$TMP_ARCHIVE" "$ARCHIVE_PATH"
+fi
+
+ensure_java
+
+cleanup
+trap - EXIT INT TERM
+
+exec "$INSTALL_DIR/bin/mvn" "$@"
